@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>N3ON Wealth — Quản lý Chi tiêu & Tích sản Real-time</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- AUTH SCREEN -->
+  <div id="authScreen" style="display:none;min-height:100vh;align-items:center;justify-content:center;padding:20px;">
+    <div class="card" style="width:100%;max-width:420px;padding:26px;">
+      <div class="brand" style="margin-bottom:20px;">
+        <div class="brand-icon">N3</div>
+        <div>
+          <h1>N3ON Wealth Tracker</h1>
+          <p>Quản lý thu chi &amp; tích sản real-time</p>
+        </div>
+      </div>
+
+      <div class="nav-tabs" style="margin-bottom:18px;">
+        <button class="nav-tab active" id="authTabLogin" style="flex:1;">Đăng nhập</button>
+        <button class="nav-tab" id="authTabRegister" style="flex:1;">Đăng ký</button>
+      </div>
+
+      <form id="authForm" style="display:flex;flex-direction:column;gap:14px;">
+        <div>
+          <label>Tên đăng nhập (3-24 ký tự, viết liền)</label>
+          <input type="text" id="authUsername" placeholder="VD: sep_danang" required autocomplete="username" />
+        </div>
+        <div>
+          <label>Mật khẩu (tối thiểu 4 ký tự)</label>
+          <input type="password" id="authPassword" placeholder="••••••" required autocomplete="current-password" />
+        </div>
+        <div id="authError" class="text-red" style="font-size:0.84rem;display:none;"></div>
+        <button type="submit" class="btn btn-primary" id="authSubmitBtn" style="justify-content:center;padding:11px;">Đăng nhập</button>
+      </form>
+      <p style="margin-top:14px;font-size:0.78rem;color:var(--text-muted);text-align:center;">
+        Mỗi tài khoản có dữ liệu thu chi &amp; tích sản riêng biệt, đồng bộ giữa PC và điện thoại.
+      </p>
+    </div>
+  </div>
+
+  <div class="app-shell" id="appShell" style="display:none;">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">N3</div>
+        <div>
+          <h1>N3ON Wealth Tracker</h1>
+          <p>Quản lý thu chi tháng/năm &amp; tích sản real-time (Coin USDT • Vàng/Bạc VN)</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="badge badge-blue" id="userBadge" style="padding:6px 10px;">@user</span>
+        <span class="btn btn-sm" id="liveStatusBadge" title="Trạng thái giá real-time">
+          <span class="status-dot dot-stale" id="liveDot"></span>
+          <span id="liveStatusText">Đang tải giá...</span>
+        </span>
+        <button class="btn btn-sm" id="btnRefreshPrices">↻ Cập nhật giá</button>
+        <button class="btn btn-primary btn-sm" id="btnQuickTx">+ Thu / Chi</button>
+        <button class="btn btn-success btn-sm" id="btnQuickAsset">+ Tích sản</button>
+        <button class="btn btn-sm btn-danger" id="btnLogout">Đăng xuất</button>
+      </div>
+    </header>
+
+    <nav class="nav-tabs" id="navTabs">
+      <button class="nav-tab active" data-tab="dashboard">Tổng quan</button>
+      <button class="nav-tab" data-tab="cashflow">Thu / Chi</button>
+      <button class="nav-tab" data-tab="assets">Tích sản Real-time</button>
+      <button class="nav-tab" data-tab="settings">Cài đặt &amp; Backup</button>
+    </nav>
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel">
+      <div class="section-header">
+        <div class="section-title">Báo cáo tài chính</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="dashMonth" style="width:auto;"></select>
+          <select id="dashYear" style="width:auto;"></select>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label"><span>Thu nhập tháng</span><span class="badge badge-green">THU</span></div>
+          <div class="kpi-value text-green" id="kpiMonthIncome">0 ₫</div>
+          <div class="kpi-sub" id="kpiMonthIncomeCount">0 giao dịch</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label"><span>Chi tiêu tháng</span><span class="badge badge-red">CHI</span></div>
+          <div class="kpi-value text-red" id="kpiMonthExpense">0 ₫</div>
+          <div class="kpi-sub" id="kpiMonthBudgetSub">Chưa đặt ngân sách</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label"><span>Dư / Âm tháng này</span><span class="badge" id="kpiSurplusBadge">--</span></div>
+          <div class="kpi-value" id="kpiMonthNet">0 ₫</div>
+          <div class="kpi-sub" id="kpiSavingRate">Tỷ lệ tiết kiệm: 0%</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label"><span>Tổng Tích sản (Real-time)</span><span class="badge badge-blue">LIVE</span></div>
+          <div class="kpi-value" id="kpiTotalWealthVnd">0 ₫</div>
+          <div class="kpi-sub" id="kpiWealthBreakdown">Coin: 0 USDT • Vàng/Bạc: 0 ₫</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="section-header">
+            <div class="section-title" id="yearChartTitle">Dòng tiền 12 tháng</div>
+            <div style="font-size:0.78rem;color:var(--text-muted);">
+              <span style="color:var(--green);">■ Thu</span> &nbsp;
+              <span style="color:var(--red);">■ Chi</span>
+            </div>
+          </div>
+          <div class="chart-bars" id="yearChartBars"></div>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:16px;font-size:0.85rem;">
+            <div>Tổng thu năm: <strong class="text-green" id="yearTotalIncome">0 ₫</strong></div>
+            <div>Tổng chi năm: <strong class="text-red" id="yearTotalExpense">0 ₫</strong></div>
+            <div>Dư / Âm cả năm: <strong id="yearTotalNet">0 ₫</strong></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-header">
+            <div class="section-title">Cơ cấu chi tiêu tháng</div>
+          </div>
+          <div id="categoryBreakdown" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-header">
+          <div class="section-title">Tổng kết từng tháng trong năm</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tháng</th>
+                <th class="num">Tổng Thu</th>
+                <th class="num">Tổng Chi</th>
+                <th class="num">Dư / Âm</th>
+                <th class="num">Tỷ lệ giữ lại</th>
+              </tr>
+            </thead>
+            <tbody id="yearMonthlyTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CASHFLOW -->
+    <section id="tab-cashflow" class="tab-panel" style="display:none;">
+      <div class="card" style="margin-bottom:18px;">
+        <div class="section-header">
+          <div class="section-title">Ghi nhận Thu / Chi</div>
+        </div>
+        <form id="txForm" class="form-grid">
+          <div>
+            <label>Loại</label>
+            <select id="txType" required>
+              <option value="expense">Chi tiêu (-)</option>
+              <option value="income">Thu nhập (+)</option>
+            </select>
+          </div>
+          <div>
+            <label>Số tiền (VND)</label>
+            <input type="number" id="txAmount" min="1" step="1000" placeholder="VD: 150000" required />
+          </div>
+          <div>
+            <label>Danh mục</label>
+            <select id="txCategory" required></select>
+          </div>
+          <div>
+            <label>Ngày</label>
+            <input type="date" id="txDate" required />
+          </div>
+          <div>
+            <label>Ghi chú</label>
+            <input type="text" id="txNote" placeholder="VD: Cơm trưa, Lương tháng..." />
+          </div>
+          <div style="display:flex;align-items:flex-end;">
+            <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;">Lưu giao dịch</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="section-header">
+          <div class="section-title">Lịch sử giao dịch</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <select id="filterMonth" style="width:auto;"></select>
+            <select id="filterYear" style="width:auto;"></select>
+            <select id="filterType" style="width:auto;">
+              <option value="all">Tất cả</option>
+              <option value="income">Chỉ Thu</option>
+              <option value="expense">Chỉ Chi</option>
+            </select>
+            <input type="text" id="filterSearch" placeholder="Tìm ghi chú..." style="width:160px;" />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ngày</th>
+                <th>Loại</th>
+                <th>Danh mục</th>
+                <th>Ghi chú</th>
+                <th class="num">Số tiền</th>
+                <th class="num">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="txTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ASSETS -->
+    <section id="tab-assets" class="tab-panel" style="display:none;">
+      <div class="kpi-grid" id="liveTickerGrid">
+        <div class="card">
+          <div class="kpi-label"><span>Vàng 9999 Ngọc Thịnh (1 chỉ)</span><span class="badge badge-amber">Đà Nẵng</span></div>
+          <div class="kpi-value text-amber" id="tickNtBuy">--</div>
+          <div class="kpi-sub" id="tickNtSell">Bán ra: --</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label"><span>Bạc thỏi Phú Quý 999 (1 lượng)</span><span class="badge badge-blue">Phú Quý</span></div>
+          <div class="kpi-value" style="color:var(--silver);" id="tickPqSilverBuy">--</div>
+          <div class="kpi-sub" id="tickPqSilverSell">Bán ra: --</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label"><span>Vàng PNJ SJC / Nhẫn 9999 (1 chỉ)</span><span class="badge badge-amber">PNJ</span></div>
+          <div class="kpi-value text-amber" id="tickSjcBuy">--</div>
+          <div class="kpi-sub" id="tick9999Info">Nhẫn 9999: --</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label"><span>Bạc miếng 999 (1 lượng)</span><span class="badge badge-blue">Ancarat</span></div>
+          <div class="kpi-value" style="color:var(--silver);" id="tickSilverBuy">--</div>
+          <div class="kpi-sub" id="tickSilverSell">Bán ra: --</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label"><span>Coin &amp; Tỷ giá USDT</span><span class="badge badge-green">Binance</span></div>
+          <div class="kpi-value text-green" id="tickBtc">--</div>
+          <div class="kpi-sub" id="tickUsdtVnd">1 USDT ≈ -- ₫</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:18px;">
+        <div class="section-header">
+          <div class="section-title">Thêm tài sản tích trữ</div>
+        </div>
+        <form id="assetForm" class="form-grid">
+          <div>
+            <label>Nhóm tài sản</label>
+            <select id="assetKind">
+              <option value="coin">Coin (USDT)</option>
+              <option value="gold">Vàng trong nước (VND)</option>
+              <option value="silver">Bạc trong nước (VND)</option>
+            </select>
+          </div>
+          <div>
+            <label>Mã / Loại</label>
+            <input type="text" id="assetSymbolInput" placeholder="VD: BTC, ETH, SOL" />
+            <select id="assetMetalSelect" style="display:none;"></select>
+          </div>
+          <div>
+            <label>Số lượng</label>
+            <input type="number" id="assetQty" step="any" min="0" placeholder="VD: 0.25 hoặc 5" required />
+          </div>
+          <div>
+            <label>Đơn vị</label>
+            <select id="assetUnit">
+              <option value="coin">Coin</option>
+            </select>
+          </div>
+          <div>
+            <label id="assetAvgLabel">Giá mua vào (USDT)</label>
+            <input type="number" id="assetAvgBuy" step="any" min="0" placeholder="VD: 55000" required />
+          </div>
+          <div>
+            <label>Ghi chú (ví / tiệm)</label>
+            <input type="text" id="assetNote" placeholder="VD: Ledger, PNJ..." />
+          </div>
+          <div style="display:flex;align-items:flex-end;">
+            <button type="submit" class="btn btn-success" style="width:100%;justify-content:center;">Thêm tích sản</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Coin Table -->
+      <div class="card" style="margin-bottom:18px;">
+        <div class="section-header">
+          <div class="section-title">Danh mục Coin (USDT)</div>
+          <div id="coinTotalSummary" style="font-size:0.9rem;font-weight:700;">Tổng: 0 USDT</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Coin</th>
+                <th class="num">Số lượng</th>
+                <th class="num">Giá mua vào (USDT)</th>
+                <th class="num">Giá hiện tại (USDT)</th>
+                <th class="num">24h</th>
+                <th class="num">Tổng vốn</th>
+                <th class="num">Giá trị hiện tại</th>
+                <th class="num">Lời / Lỗ</th>
+                <th class="num">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="coinTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Gold & Silver Table -->
+      <div class="card">
+        <div class="section-header">
+          <div class="section-title">Danh mục Vàng &amp; Bạc trong nước (VND)</div>
+          <div id="metalTotalSummary" style="font-size:0.9rem;font-weight:700;">Tổng: 0 ₫</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Loại</th>
+                <th class="num">Số lượng</th>
+                <th class="num">Giá vốn / ĐV</th>
+                <th class="num">Giá Live / ĐV</th>
+                <th class="num">Giá trị (VND)</th>
+                <th class="num">Lãi / Lỗ</th>
+                <th class="num">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="metalTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SETTINGS & BACKUP -->
+    <section id="tab-settings" class="tab-panel" style="display:none;">
+      <div class="two-col">
+        <div class="card">
+          <div class="section-header">
+            <div class="section-title">Cấu hình định giá &amp; Ngân sách</div>
+          </div>
+          <form id="settingsForm" style="display:flex;flex-direction:column;gap:14px;">
+            <div>
+              <label>Ngân sách chi tiêu tối đa / tháng (VND, 0 = tắt)</label>
+              <input type="number" id="setMonthlyBudget" min="0" step="100000" />
+            </div>
+            <div>
+              <label>Tỷ giá USDT → VND tùy chỉnh (để trống = lấy tự động thị trường)</label>
+              <input type="number" id="setUsdtOverride" min="0" step="100" placeholder="Tự động" />
+            </div>
+            <div>
+              <label>Cách tính giá Vàng/Bạc hiện tại</label>
+              <select id="setGoldBasis">
+                <option value="buy">Giá Mua vào của tiệm (sát thực tế khi bán ra tiền mặt)</option>
+                <option value="sell">Giá Bán ra của tiệm (giá mua mới)</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Lưu cấu hình</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="section-header">
+            <div class="section-title">Sao lưu &amp; Khôi phục dữ liệu</div>
+          </div>
+          <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:14px;">
+            Dữ liệu được lưu trực tiếp tại file <code>data/db.json</code> trên máy tính của bạn. Bạn có thể xuất sao lưu bất kỳ lúc nào.
+          </p>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <button class="btn" id="btnExportJson">⬇ Xuất toàn bộ dữ liệu (JSON)</button>
+            <button class="btn" id="btnExportCsv">⬇ Xuất Thu/Chi ra Excel (CSV)</button>
+            <label class="btn" style="justify-content:center;cursor:pointer;">
+              ⬆ Khôi phục từ file JSON
+              <input type="file" id="importJsonFile" accept=".json" style="display:none;" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Edit Modal -->
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="section-title" id="editModalTitle">Chỉnh sửa</div>
+        <button class="btn btn-sm" id="btnCloseModal">✕</button>
+      </div>
+      <div id="editModalBody"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
