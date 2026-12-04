@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: n3on-wealth
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: "node server.js"
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /tmp/n3on-data

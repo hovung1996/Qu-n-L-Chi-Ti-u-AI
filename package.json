@@ -1,0 +1,12 @@
+{
+  "name": "n3on-wealth-tracker",
+  "version": "1.0.0",
+  "description": "Quan ly thu chi thang/nam & tich san real-time (Coin USDT, Vang/Bac VN)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
